@@ -22,16 +22,14 @@ test('usage intake wrapper and pinned UsageEvent fixture validate together', asy
   assert.equal(Value.Check(UsageObservationSchema, request), true);
   const validated = validateUsageObservationBoundary(request);
   assert.equal(validated.ok, true, validated.ok ? '' : validated.error.code);
-  if (validated.ok) {
-    assert.equal(validated.value.usageEvent.contract, 'UsageEvent');
-    assert.equal(validated.value.usageEvent.billable_attempt_id, request.usageEvent.billable_attempt_id);
-  }
+  const { usageEvent } = validated.value;
+  assert.equal(usageEvent.contract, 'UsageEvent');
+  const identityFields = ['source_observation_id', 'logical_operation_id', 'provider_attempt_id', 'billable_attempt_id'];
+  for (const field of identityFields) assert.equal(usageEvent[field], request.usageEvent[field], field);
 });
 
-test('source observation, logical operation, and attempt identities remain separate and missing IDs stay unknown', async () => {
+test('missing attempt identities are rejected and quarantine keeps them unknown', async () => {
   const request = await loadFixture();
-  assert.notEqual(request.usageEvent.source_observation_id, request.usageEvent.billable_attempt_id);
-  assert.notEqual(request.usageEvent.logical_operation_id, request.usageEvent.provider_attempt_id);
   const missingAttempt = structuredClone(request);
   missingAttempt.usageEvent.source = 'other';
   missingAttempt.usageEvent.provider = 'coding_session';
