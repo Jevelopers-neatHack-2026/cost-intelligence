@@ -53,13 +53,14 @@ test('CI-06.1 every classification maps to a documented sign-matrix entry and po
   }
 });
 
-test('CI-06.1/06.2 golden fixture projects exact gross/net/direct/contribution/cash totals and refund links', () => {
+test('golden accounting fixture projects exact actual, simulated and cash totals and refund links', () => {
   const projection = accounting.projectAccounting(golden.events, { asOf: golden.asOf });
   assert.equal(projection.grossSales, golden.expected.grossSales);
   assert.equal(projection.netSales, golden.expected.netSales);
   assert.equal(projection.directCosts, golden.expected.directCosts);
   assert.equal(projection.contribution, golden.expected.contribution);
   assert.deepEqual(projection.cash, golden.expected.cash);
+  assert.deepEqual(projection.simulated, golden.expected.simulated);
   assert.deepEqual(projection.refundLinks, golden.expected.refundLinks);
   assert.equal(projection.recognizedEventCount, golden.expected.recognizedEventCount);
   assert.equal(projection.currency, 'USD');
@@ -73,14 +74,6 @@ test('CI-06.1/06.2 golden fixture projects exact gross/net/direct/contribution/c
   };
   const expectedDigest = createHash('sha256').update(canonicalJson(digestInput), 'utf8').digest('hex');
   assert.equal(projection.projectionHash, 'sha256:' + expectedDigest, 'projection identity must be a real SHA-256 digest');
-});
-
-test('CI-06.2 cash receipts/payouts stay separate from accounting totals', () => {
-  const projection = accounting.projectAccounting(golden.events, { asOf: golden.asOf });
-  // Payout (90.00) and cash receipt (140.00) never appear in gross/net/direct/contribution.
-  assert.equal(projection.cash.net, '50.00');
-  assert.equal(projection.grossSales, '150.00');
-  assert.equal(projection.netSales, '120.00');
 });
 
 test('CI-06.4 replaying and reordering events produces identical totals without duplication', () => {
@@ -193,15 +186,6 @@ test('CI-06.4 unauthenticated sources and manual imports missing evidence stay v
   assert.equal(reasons.get('BADMAN'), 'manual_import_missing_auditable_evidence');
   // Incomplete events never leak into recognized totals.
   assert.equal(projection.grossSales, golden.expected.grossSales);
-});
-
-test('CI-06.4 simulated sales are excluded from actual sales while actual (live) expense is retained', () => {
-  const projection = accounting.projectAccounting(golden.events, { asOf: golden.asOf });
-  assert.equal(projection.grossSales, '150.00');
-  assert.equal(projection.simulated.grossSales, '999.00');
-  // The live-mode AI direct cost (DC1=30 + RES1=1) is retained in actual direct costs.
-  assert.equal(projection.simulated.directCosts, '0.00');
-  assert.ok(Number(projection.directCosts) >= 31);
 });
 
 test('CI-06.3 shared expense posted once allocates across three orders with retained residual and unchanged project expense', () => {
